@@ -3,224 +3,311 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>残唐烬 · 孤刹天光</title>
-  <link rel="stylesheet" href="./src/ui/styles.css" />
+  <title>残唐烬 · 折塔问心</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./node_modules/three/build/three.module.js",
+        "three/addons/": "./node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
   <div id="game-shell">
-    <canvas id="scene-canvas"></canvas>
+    <!-- Three-layer rendering sandwich: Sky/Mountains/Monuments/Back Rays -> 3D Iso WebGL -> Front Rays/Mist/Dust/Bloom/Veins/Woodblock Flash -->
+    <canvas id="bg-canvas" class="stage-canvas"></canvas>
+    <canvas id="scene-canvas" class="stage-canvas"></canvas>
+    <canvas id="fx-canvas" class="stage-canvas"></canvas>
+    <div class="paper-grain-overlay" aria-hidden="true"></div>
 
-    <!-- Cinema Letterbox Vignette during Deity Whispers -->
+    <!-- Cinema Letterbox Bars -->
     <div id="letterbox-top" class="letterbox"></div>
     <div id="letterbox-bottom" class="letterbox"></div>
 
-    <!-- In-World Floating Prompt -->
-    <div id="world-prompt" class="world-prompt hidden" role="button" tabindex="0">
-      <div class="prompt-ornament-line"></div>
-      <div class="prompt-main">
-        <span id="prompt-key" class="prompt-key">E</span>
-        <span id="prompt-label" class="prompt-label">推开古祠木门</span>
-      </div>
-      <div id="prompt-sub" class="prompt-sub">进入 · 残香古祠</div>
-    </div>
-
-    <!-- Minimal Sacred Exploration HUD -->
+    <!-- Minimal Sacred Exploration & Tactical HUD -->
     <div id="hud-layer" class="hud-layer hidden">
-      <!-- Top-Left: Filigree Essence Bars & Location Breadcrumb -->
+      <!-- Top-Left: Realm Breadcrumb, Mode Badge & Switch Seal Progress -->
       <div class="hud-top-left">
-        <div class="hud-bars">
-          <div class="bar-row">
-            <span class="bar-glyph">心</span>
-            <div class="bar-track">
-              <div id="bar-heart-fill" class="bar-fill bar-heart" style="width: 78%"></div>
-              <div class="bar-shimmer"></div>
-            </div>
-          </div>
-          <div class="bar-row">
-            <span class="bar-glyph">息</span>
-            <div class="bar-track bar-track-thin">
-              <div id="bar-breath-fill" class="bar-fill bar-breath" style="width: 92%"></div>
-            </div>
-          </div>
+        <div class="hud-kicker-row">
+          <div class="hud-chapter-kicker" id="hud-chapter-kicker">第壹境 · 暮色青绿</div>
+          <span class="hud-mode-badge" id="hud-mode-badge">实景 · 铁链绞盘</span>
         </div>
         <div class="hud-location">
           <span class="loc-diamond"></span>
           <span id="hud-loc-name" class="loc-name">苍柏残径</span>
           <span class="loc-sep">·</span>
-          <span id="hud-loc-sub" class="loc-sub">外院山道</span>
+          <span id="hud-loc-sub" class="loc-sub">晚唐古刹 · 山门暮色</span>
         </div>
+        <div class="hud-seals" id="hud-seals" aria-label="镇心石印进度"></div>
       </div>
 
-      <!-- Top-Right: Ornate Controls (Inventory / Audio / Map Chain) -->
+      <!-- Top-Center: Subtle Hover / Peek Whisper -->
+      <div id="hud-whisper" class="hud-whisper hidden">
+        <span class="whisper-diamond"></span>
+        <span id="hud-whisper-text"></span>
+        <span class="whisper-diamond"></span>
+      </div>
+
+      <!-- Top-Right: Five Realms Trail & Filigree Controls -->
       <div class="hud-top-right">
-        <div id="hud-map-trail" class="map-trail" title="孤刹三境路径">
-          <span class="trail-node" data-map="courtyard">苍柏残径</span>
-          <span class="trail-line"></span>
-          <span class="trail-node" data-map="hall">残香古祠</span>
-          <span class="trail-line"></span>
-          <span class="trail-node" data-map="altar">断唐祭坛</span>
-        </div>
-        <button id="btn-inventory" class="ornate-pill" title="打开雕花行囊 (Tab / I)">
+        <nav id="chapter-trail" class="chapter-trail" aria-label="残唐五境"></nav>
+        <button id="btn-relics" class="ornate-pill" title="翻阅遗物匣 (I)">
           <span class="pill-diamond"></span>
-          <span>行囊志</span>
-          <span class="pill-key">Tab</span>
+          <span>遗物</span>
+          <span class="pill-count" id="relic-count-badge">1/6</span>
+          <span class="pill-key">I</span>
         </button>
-        <button id="btn-audio" class="ornate-pill ornate-icon-btn" title="切换环境声景">
+        <button id="btn-hint" class="ornate-pill" title="查看观机提示 (H)">
+          <span>观机</span>
+          <span class="pill-key">H</span>
+        </button>
+        <button id="btn-reset" class="ornate-pill" title="重置本境 (R)">
+          <span>重塑</span>
+          <span class="pill-key">R</span>
+        </button>
+        <button id="btn-audio" class="ornate-pill ornate-icon-btn" title="切换环境声景 (M)">
           <span id="audio-icon">声</span>
         </button>
       </div>
 
-      <!-- Left-Center Vertical 4-Slot Quick Relic Bar (homage to 探访神明) -->
-      <div id="quick-slots" class="quick-slots"></div>
+      <!-- Bottom-Center: Non-blocking Story Whisper Bar -->
+      <div id="story-whisper" class="story-whisper hidden">
+        <span id="story-whisper-speaker" class="sw-speaker"></span>
+        <span id="story-whisper-text" class="sw-text"></span>
+      </div>
 
-      <!-- Bottom-Right Subtle Key Hint -->
+      <!-- Bottom-Center: Toggleable Tactical Hint Strip -->
+      <div id="hint-banner" class="hint-banner hidden">
+        <span class="hint-label">观机</span>
+        <span class="hint-sep"></span>
+        <span id="hint-text" class="hint-text"></span>
+        <button id="btn-close-hint" class="hint-close" aria-label="关闭提示">✕</button>
+      </div>
+
+      <!-- Bottom-Left: Tactical Turn & Ability Dock -->
+      <div id="tactical-dock" class="tactical-dock">
+        <div id="hud-turn-pill" class="turn-pill hidden">
+          <span id="hud-turn-text">第 0 动</span>
+          <span class="turn-sep"></span>
+          <span id="hud-enemy-text" class="enemy-count">敌 0</span>
+          <span id="hud-ally-wrap" class="ally-wrap hidden">
+            <span class="turn-sep"></span>
+            <span id="hud-ally-text">陈仲 2/2</span>
+          </span>
+        </div>
+        <div class="tactical-actions">
+          <button id="btn-crimson" class="ornate-pill crimson-pill hidden" title="催发赤髓煞：无视正面与铁盾突进2格斩杀，杀意+1 (F)">
+            <span class="pill-diamond"></span>
+            <span>赤髓煞</span>
+            <span class="pill-count" id="crimson-count">1</span>
+            <span class="pill-key">F</span>
+          </button>
+          <button id="btn-pebble" class="ornate-pill frost-pill hidden" title="掷石引声：诱使1名敌兵转身并打断瞄准 (G)">
+            <span class="pill-diamond"></span>
+            <span>掷石</span>
+            <span class="pill-count" id="pebble-count">1</span>
+            <span class="pill-key">G</span>
+          </button>
+          <button id="btn-wait" class="ornate-pill hidden" title="原地待机1动 (Space)">
+            <span>待机</span>
+            <span class="pill-key">Space</span>
+          </button>
+          <button id="btn-undo" class="ornate-pill hidden" title="悔退一步 (Z)">
+            <span>悔步</span>
+            <span class="pill-key">Z</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bottom-Left: Subtle toast -->
+      <div id="sacred-toast" class="sacred-toast hidden">
+        <span class="toast-diamond"></span>
+        <span id="toast-text">镇心石印已启</span>
+        <span class="toast-diamond"></span>
+      </div>
+
+      <!-- Bottom-Right: Quiet Control Key Hint -->
       <div class="hud-controls-hint">
-        <span><kbd>A</kbd><kbd>D</kbd> 移步</span>
-        <span><kbd>W</kbd>/<kbd>Space</kbd> 轻跃</span>
-        <span><kbd>S</kbd> 俯身</span>
-        <span><kbd>E</kbd>/<kbd>W</kbd> 推门 · 问心</span>
-        <span><kbd>Tab</kbd> 行囊</span>
+        <span><kbd>左键</kbd> 移步 · 刺杀 · 拖拽绞盘</span>
+        <span><kbd>右键</kbd>/<kbd>Q</kbd><kbd>E</kbd> 观象</span>
+        <span><kbd>Space</kbd> 待机</span>
+        <span><kbd>Z</kbd> 悔步</span>
+        <span><kbd>I</kbd> 遗物</span>
       </div>
     </div>
 
-    <!-- Cinematic Area Title Card -->
-    <div id="area-card" class="area-card hidden">
-      <div id="area-chapter" class="area-chapter">壹 · 山门暮色</div>
-      <div class="area-ornament-divider"></div>
-      <div id="area-title" class="area-title">苍柏残径</div>
-      <div id="area-subtitle" class="area-subtitle">晚唐古刹 · 外院山道</div>
-    </div>
-
-    <!-- Relic / Vow Sacred Toast -->
-    <div id="sacred-toast" class="sacred-toast hidden">
-      <span class="toast-diamond"></span>
-      <span id="toast-text">已收录遗物</span>
-      <span class="toast-diamond"></span>
-    </div>
-
-    <!-- Sacred Deity Whisper Dialogue Overlay -->
-    <div id="dialogue-overlay" class="dialogue-overlay hidden">
-      <div id="dialogue-box" class="dialogue-box">
-        <div class="filigree-corner tl"></div>
-        <div class="filigree-corner tr"></div>
-        <div class="filigree-corner bl"></div>
-        <div class="filigree-corner br"></div>
-        <div class="dialogue-crest"></div>
-
-        <div class="dialogue-header">
-          <div id="dlg-speaker" class="dlg-speaker">镇世残尊 · 天光低语</div>
-          <div id="dlg-role" class="dlg-role">无神之世的最后回响</div>
+    <!-- Chapter 5 Finale Gate Tactile Drag Track -->
+    <div id="finale-gate-prompt" class="finale-gate-prompt hidden">
+      <div class="gate-label">千 斤 铁 闸</div>
+      <div id="finale-gate-track" class="gate-track" title="按住向下拖拽落闸">
+        <div id="finale-gate-fill" class="gate-fill"></div>
+        <div id="finale-gate-knob" class="gate-knob">
+          <span></span>
         </div>
+      </div>
+      <div class="gate-sub">按住向下拖拽 · 落闸</div>
+    </div>
 
-        <div id="dlg-text" class="dlg-text"></div>
-        <div id="dlg-grant" class="dlg-grant hidden"></div>
+    <!-- Cinematic Subtitle Dialogue Bar -->
+    <div id="dialogue-bar" class="dialogue-bar hidden">
+      <div class="filigree-corner tl"></div>
+      <div class="filigree-corner tr"></div>
+      <div class="filigree-corner bl"></div>
+      <div class="filigree-corner br"></div>
+      <div class="dlg-inner">
+        <div id="dlg-speaker" class="dlg-speaker">陈仲</div>
+        <p id="dlg-text" class="dlg-text"></p>
         <div id="dlg-choices" class="dlg-choices hidden"></div>
+        <div id="dlg-hint" class="dlg-hint">点击或按 Space 继续</div>
+      </div>
+    </div>
 
-        <div id="dlg-continue" class="dlg-continue">
-          <span class="continue-diamond"></span>
-          <span>点击或按 Space / E 继续</span>
+    <!-- Death Quick-Retry Overlay -->
+    <div id="death-overlay" class="death-overlay hidden">
+      <div class="death-panel">
+        <div class="death-kicker">死 局</div>
+        <div id="death-reason" class="death-reason">遭玄甲长矛正面刺穿</div>
+        <div class="death-actions">
+          <button id="btn-death-undo" class="enter-btn modal-btn-primary">
+            <span class="enter-diamond"></span>
+            <span>悔 退 一 步 · Z</span>
+            <span class="enter-diamond"></span>
+          </button>
+          <button id="btn-death-reset" class="secondary-btn">
+            <span>重 塑 本 境 · R</span>
+          </button>
         </div>
       </div>
     </div>
 
-    <!-- Full-Screen Translucent Filigree Inventory & Codex (homage to 探访神明) -->
-    <div id="inventory-overlay" class="inventory-overlay hidden">
-      <div class="inv-backdrop"></div>
-      <div class="inv-portrait-stage">
-        <img src="./public/assets/art/portrait_protagonist.jpg" alt="阿幺立绘" class="inv-portrait-img" />
-        <div class="inv-portrait-vignette"></div>
-      </div>
-
-      <div class="inv-panel">
+    <!-- Relic Satchel Overlay (I) -->
+    <div id="relic-overlay" class="modal-overlay hidden">
+      <div class="modal-backdrop"></div>
+      <div class="modal-panel relic-panel">
         <div class="filigree-corner tl lg"></div>
         <div class="filigree-corner tr lg"></div>
         <div class="filigree-corner bl lg"></div>
         <div class="filigree-corner br lg"></div>
-
-        <div class="inv-header">
-          <div class="inv-title-group">
-            <div class="inv-kicker">残唐旧物 · 孤刹行囊</div>
-            <h2 class="inv-title">行囊与心境志</h2>
+        <div class="modal-crest"></div>
+        <div class="relic-header">
+          <div>
+            <div class="modal-kicker">行 囊 旧 物</div>
+            <h2 class="relic-title">遗 物 匣</h2>
           </div>
-          <div class="inv-tabs" id="inv-tabs">
-            <button class="inv-tab active" data-tab="all">全部遗物</button>
-            <button class="inv-tab" data-tab="relic">旧物器皿</button>
-            <button class="inv-tab" data-tab="scroll">残卷秘辛</button>
-            <button class="inv-tab" data-tab="vow">神像心境</button>
-          </div>
-          <button id="btn-close-inv" class="inv-close-btn" title="关闭 (Esc / Tab)">✕</button>
+          <button id="btn-close-relics" class="ornate-pill"><span>收起</span><span class="pill-key">I</span></button>
         </div>
-
-        <div class="inv-body">
-          <div class="inv-left-col">
-            <div id="inv-grid" class="inv-grid"></div>
-            <div id="inv-vow-list" class="inv-vow-list hidden"></div>
-            <div class="inv-stats-strip">
-              <div class="stat-item">
-                <span class="stat-label">已收录遗物</span>
-                <span id="stat-relics" class="stat-value">1 / 4</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">已踏足境域</span>
-                <span id="stat-maps" class="stat-value">1 / 3</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">当前心境</span>
-                <span id="stat-vow" class="stat-value">尚未问心</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="inv-detail-col" id="inv-detail-col">
-            <div class="detail-art-frame">
-              <div class="detail-art-halo"></div>
-              <img id="detail-img" src="./public/assets/art/item_plaque.jpg" alt="遗物特写" class="detail-img" />
-            </div>
-            <div class="detail-meta">
-              <div id="detail-rarity" class="detail-rarity">故人遗念</div>
-              <h3 id="detail-name" class="detail-name">无名坞残牌</h3>
-              <div id="detail-subtitle" class="detail-subtitle">旧物 · 师门遗存</div>
-            </div>
-            <div class="detail-divider"></div>
-            <p id="detail-lore" class="detail-lore"></p>
-            <blockquote id="detail-quote" class="detail-quote"></blockquote>
-            <p id="detail-extra" class="detail-extra"></p>
+        <div class="relic-body">
+          <div id="relic-grid" class="relic-grid"></div>
+          <div class="relic-detail">
+            <div id="relic-detail-icon" class="relic-detail-icon"></div>
+            <div id="relic-detail-name" class="relic-detail-name"></div>
+            <div id="relic-detail-sub" class="relic-detail-sub"></div>
+            <blockquote id="relic-detail-quote" class="relic-detail-quote"></blockquote>
+            <p id="relic-detail-lore" class="relic-detail-lore"></p>
+            <p id="relic-detail-extra" class="relic-detail-extra"></p>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Door Scene Transition Veil -->
+    <!-- Transient Chapter Reveal Title Card -->
+    <div id="area-card" class="area-card hidden">
+      <div id="area-chapter" class="area-chapter">第壹境 · 暮色青绿</div>
+      <div class="area-divider">
+        <span class="div-line"></span>
+        <span class="div-diamond"></span>
+        <span class="div-line"></span>
+      </div>
+      <div id="area-title" class="area-title">苍柏残径</div>
+      <div id="area-quote" class="area-quote"></div>
+    </div>
+
+    <!-- Chapter Complete / Ch 3 Vow / Ch 5 Verdict Overlay -->
+    <div id="clear-overlay" class="modal-overlay hidden">
+      <div class="modal-backdrop"></div>
+      <div class="modal-panel">
+        <div class="filigree-corner tl lg"></div>
+        <div class="filigree-corner tr lg"></div>
+        <div class="filigree-corner bl lg"></div>
+        <div class="filigree-corner br lg"></div>
+        <div class="modal-crest"></div>
+
+        <div id="clear-kicker" class="modal-kicker">第壹境 · 残阶既合</div>
+        <h2 id="clear-title" class="modal-title">苍柏残径</h2>
+        <div class="area-divider compact">
+          <span class="div-line"></span>
+          <span class="div-diamond"></span>
+          <span class="div-line"></span>
+        </div>
+        <p id="clear-quote" class="modal-quote"></p>
+
+        <!-- Shown on Chapter 3 completion: choose Tang vow tint + passive ability -->
+        <div id="vow-section" class="vow-section hidden">
+          <div class="vow-heading">向无神残尊立誓 · 择一心境</div>
+          <div class="vow-grid" id="vow-grid"></div>
+          <div id="vow-chosen-note" class="vow-chosen-note hidden"></div>
+        </div>
+
+        <!-- Shown on Chapter 5 completion: Finale Verdict & Run Stats -->
+        <div id="verdict-section" class="verdict-section hidden">
+          <div class="verdict-seal-row">
+            <span class="verdict-label">终幕判词</span>
+            <span id="verdict-title" class="verdict-title">守灯余烬</span>
+          </div>
+          <div id="verdict-stats" class="verdict-stats"></div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-next-chapter" class="enter-btn modal-btn-primary">
+            <span class="enter-btn-sheen"></span>
+            <span class="enter-diamond"></span>
+            <span id="btn-next-label">步 入 下 境</span>
+            <span class="enter-diamond"></span>
+          </button>
+          <button id="btn-stay-chapter" class="secondary-btn">
+            <span>留 驻 此 境</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Obsidian Chapter Transition Veil -->
     <div id="transition-veil" class="transition-veil hidden">
       <div class="veil-center">
-        <div id="veil-chapter" class="veil-chapter">贰 · 破瓦天光</div>
-        <div class="veil-divider"></div>
+        <div id="veil-chapter" class="veil-chapter">第贰境 · 暗木残壁</div>
+        <div class="area-divider compact">
+          <span class="div-line"></span>
+          <span class="div-diamond"></span>
+          <span class="div-line"></span>
+        </div>
         <div id="veil-name" class="veil-name">残香古祠</div>
       </div>
     </div>
 
-    <!-- Cinematic Title Curtain (Live Sacred World behind it) -->
+    <!-- Cinematic Title Curtain -->
     <div id="title-curtain" class="title-curtain">
       <div class="curtain-ambient-glow"></div>
       <div class="curtain-content">
         <div class="title-emblem" id="title-emblem"></div>
-        <div class="title-epigraph">五代十国 · 暗黑写意探索切片</div>
+        <div class="title-epigraph">五代十国 · 暗黑残局智斗与心象解谜</div>
         <h1 class="main-title">残唐烬</h1>
         <div class="sub-title-row">
           <span class="sub-line"></span>
-          <span class="sub-title">孤 刹 天 光</span>
+          <span class="sub-title">折 塔 问 心</span>
           <span class="sub-line"></span>
         </div>
         <p class="title-quote">
-          “大唐已死，神明早寂；推开孤门者，且向天光问心。”
+          “大唐死了二十年，山门外的血还没干透。”
         </p>
         <button id="btn-enter-world" class="enter-btn">
           <span class="enter-btn-sheen"></span>
           <span class="enter-diamond"></span>
-          <span>踏 入 孤 刹</span>
+          <span>踏 入 残 局</span>
           <span class="enter-diamond"></span>
         </button>
-        <div class="title-hint">推荐佩戴耳机 · A/D 移步 · W 跃起/推门 · E 问心 · Tab 雕花行囊</div>
+        <div class="title-hint">推荐佩戴耳机 · 左键移步 / 刺杀 / 拖拽绞盘 · 右键或 Q/E 观象 · Space 待机 · Z 悔步 · I 遗物</div>
       </div>
     </div>
   </div>

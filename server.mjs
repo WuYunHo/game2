@@ -21,6 +21,11 @@ const MIME = {
 
 const server = http.createServer((req, res) => {
   const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+  if (urlPath === '/monument' || urlPath === '/monument/') {
+    res.writeHead(302, { Location: '/' });
+    res.end();
+    return;
+  }
   const safePath = path.normalize(urlPath).replace(/^(\.\.[/\\])+/, '');
   let filePath = path.join(ROOT, safePath === '/' || safePath === '\\' ? 'index.html' : safePath);
 
@@ -31,6 +36,11 @@ const server = http.createServer((req, res) => {
   }
 
   if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
+    if (!urlPath.endsWith('/')) {
+      res.writeHead(302, { Location: `${urlPath}/` });
+      res.end();
+      return;
+    }
     filePath = path.join(filePath, 'index.html');
   }
 
@@ -49,5 +59,5 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`[残唐烬 · 孤刹天光] Preview server listening at http://127.0.0.1:${PORT}/`);
+  console.log(`[残唐烬 · 折塔问心] Preview server listening at http://127.0.0.1:${PORT}/`);
 });

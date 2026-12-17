@@ -2,9 +2,13 @@
   "name": "cantangjin-shrine-demo",
   "version": "1.0.0",
   "type": "module",
-  "description": "《残唐烬 · 孤刹天光》2D写意手绘横版氛围探索高规格 Web Demo",
+  "description": "《残唐烬 · 折塔问心》3D 视错觉解谜 Web Demo",
   "scripts": {
     "dev": "node server.mjs",
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "verify": "node scripts/verify_levels.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
   }
 }
